@@ -1,0 +1,172 @@
+<?php
+// app/Models/Song.php
+
+namespace App\Models;
+
+use App\Core\Database;
+use PDO;
+
+class Song
+{
+    public static function findById(int $id): ?array
+    {
+        $pdo = Database::getConnection();
+        $stmt = $pdo->prepare("SELECT * FROM songs WHERE id_song = ?");
+        $stmt->execute([$id]);
+        $song = $stmt->fetch();
+        return $song ?: null;
+    }
+
+    public static function findBySpotifyTrackId(string $spotifyTrackId): ?array
+    {
+        $pdo = Database::getConnection();
+        $stmt = $pdo->prepare("SELECT * FROM songs WHERE spotify_track_id = ?");
+        $stmt->execute([$spotifyTrackId]);
+        $song = $stmt->fetch();
+        return $song ?: null;
+    }
+
+    public static function findByTitleAndArtist(string $title, string $artist): ?array
+    {
+        $pdo = Database::getConnection();
+        $stmt = $pdo->prepare("
+            SELECT * FROM songs 
+            WHERE LOWER(TRIM(judul_lagu)) = LOWER(TRIM(?)) 
+              AND LOWER(TRIM(nama_artis)) = LOWER(TRIM(?))
+            LIMIT 1
+        ");
+        $stmt->execute([$title, $artist]);
+        $song = $stmt->fetch();
+        return $song ?: null;
+    }
+
+    public static function upsert(array $data): int
+    {
+        $pdo = Database::getConnection();
+
+        // 1. Cek apakah lagu sudah ada berdasarkan spotify_track_id
+        $existing = self::findBySpotifyTrackId($data['spotify_track_id']);
+
+        // 2. Jika tidak ada via track_id, cek apakah sudah ada lagu dengan Judul & Artis yang sama (Deduplikasi Otomatis)
+        if (!$existing && !empty($data['judul_lagu']) && !empty($data['nama_artis'])) {
+            $existing = self::findByTitleAndArtist($data['judul_lagu'], $data['nama_artis']);
+        }
+
+        if ($existing) {
+            // Update lagu yang sudah ada (merge metadata)
+            $stmt = $pdo->prepare("
+                UPDATE songs SET
+                    spotify_track_id = COALESCE(?, spotify_track_id),
+                    genre = COALESCE(?, genre),
+                    emotion = COALESCE(?, emotion),
+                    lirik = CASE WHEN ? IS NOT NULL AND CHAR_LENGTH(?) > 20 THEN ? ELSE lirik END,
+                    reff = COALESCE(?, reff),
+                    album_cover_url = COALESCE(?, album_cover_url),
+                    preview_url = COALESCE(?, preview_url),
+                    embedded_at = COALESCE(?, embedded_at)
+                WHERE id_song = ?
+            ");
+            $stmt->execute([
+                $data['spotify_track_id'] ?? null,
+                $data['genre'] ?? null,
+                $data['emotion'] ?? null,
+                $data['lirik'] ?? null,
+                $data['lirik'] ?? '',
+                $data['lirik'] ?? null,
+                $data['reff'] ?? null,
+                $data['album_cover_url'] ?? null,
+                $data['preview_url'] ?? null,
+                $data['embedded_at'] ?? null,
+                $existing['id_song']
+            ]);
+            return (int)$existing['id_song'];
+        }
+
+        // 3. Jika benar-benar baru, insert ke tabel
+        $stmt = $pdo->prepare("
+            INSERT INTO songs (spotify_track_id, judul_lagu, nama_artis, genre, emotion, lirik, reff, album_cover_url, preview_url, embedded_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+        $stmt->execute([
+            $data['spotify_track_id'],
+            $data['judul_lagu'],
+            $data['nama_artis'],
+            $data['genre'] ?? null,
+            $data['emotion'] ?? null,
+            $data['lirik'] ?? null,
+            $data['reff'] ?? null,
+            $data['album_cover_url'] ?? null,
+            $data['preview_url'] ?? null,
+            $data['embedded_at'] ?? null
+        ]);
+
+        return (int)$pdo->lastInsertId();
+    }
+
+    public static function getAllWithRatingByUser(int $userId): array
+    {
+        $pdo = Database::getConnection();
+        $stmt = $pdo->prepare("
+            SELECT s.*, r.rating_val as rating_saya
+            FROM songs s
+            LEFT JOIN ratings r ON s.id_song = r.id_song AND r.id_user = ?
+            ORDER BY s.id_song DESC
+        ");
+        $stmt->execute([$userId]);
+        return $stmt->fetchAll();
+    }
+
+    public static function getRecentCatalogWithRatingByUser(int $userId, int $limit = 24): array
+    {
+        $pdo = Database::getConnection();
+        $stmt = $pdo->prepare("
+            SELECT s.*, r.rating_val as rating_saya
+            FROM songs s
+            LEFT JOIN ratings r ON s.id_song = r.id_song AND r.id_user = ?
+            ORDER BY s.id_song DESC
+            LIMIT ?
+        ");
+        $stmt->bindValue(1, $userId, \PDO::PARAM_INT);
+        $stmt->bindValue(2, $limit, \PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    public static function getByIdsWithUserRating(array $songIds, int $userId): array
+    {
+        if (empty($songIds)) return [];
+
+        $pdo = Database::getConnection();
+        $placeholders = implode(',', array_fill(0, count($songIds), '?'));
+        
+        $sql = "
+            SELECT s.*, r.rating_val as rating_saya
+            FROM songs s
+            LEFT JOIN ratings r ON s.id_song = r.id_song AND r.id_user = ?
+            WHERE s.id_song IN ($placeholders)
+        ";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute(array_merge([$userId], $songIds));
+        
+        $results = $stmt->fetchAll();
+        $map = [];
+        foreach ($results as $item) {
+            $map[$item['id_song']] = $item;
+        }
+
+        // Return sorted according to original order
+        $ordered = [];
+        foreach ($songIds as $id) {
+            if (isset($map[$id])) {
+                $ordered[] = $map[$id];
+            }
+        }
+        return $ordered;
+    }
+
+    public static function countAll(): int
+    {
+        $pdo = Database::getConnection();
+        return (int)$pdo->query("SELECT COUNT(*) FROM songs")->fetchColumn();
+    }
+}

@@ -1,0 +1,5 @@
+config/spotify.local.php
+.env
+.railway/
+.DS_Store
+Thumbs.db
