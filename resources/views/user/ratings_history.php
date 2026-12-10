@@ -15,12 +15,12 @@ require __DIR__ . '/../layouts/header.php';
         <div class="flex items-center space-x-4 bg-slate-900 border border-slate-800 px-4 py-2 rounded-2xl">
             <div>
                 <span class="text-xs text-slate-400">Total Dinilai:</span>
-                <span class="font-bold text-white ml-1"><?= $stats['total'] ?></span>
+                <span id="historyTotalRated" class="font-bold text-white ml-1"><?= $stats['total'] ?></span>
             </div>
             <span class="text-slate-700">|</span>
             <div>
                 <span class="text-xs text-slate-400">Rata-rata:</span>
-                <span class="font-bold text-amber-400 ml-1"><?= $stats['avg'] ?> ⭐</span>
+                <span class="font-bold text-amber-400 ml-1"><span id="historyAvgRating"><?= $stats['avg'] ?></span> ⭐</span>
             </div>
         </div>
     </div>
@@ -33,17 +33,18 @@ require __DIR__ . '/../layouts/header.php';
                         <tr>
                             <th scope="col" class="px-6 py-4">Lagu</th>
                             <th scope="col" class="px-6 py-4">Genre</th>
-                            <th scope="col" class="px-6 py-4">Rating Saya</th>
+                            <th scope="col" class="px-6 py-4">Rating Saya <span class="text-[10px] font-normal normal-case text-slate-500">(klik bintang untuk ubah)</span></th>
                             <th scope="col" class="px-6 py-4">Waktu Dinilai</th>
                             <th scope="col" class="px-6 py-4 text-right">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-800/80">
                         <?php foreach ($ratings as $r): ?>
+                            <?php $coverUrl = $r['album_cover_url'] ?? 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=100&h=100&fit=crop'; ?>
                             <tr class="hover:bg-slate-800/40 transition">
                                 <td class="px-6 py-4 flex items-center space-x-3">
                                     <img 
-                                        src="<?= htmlspecialchars($r['album_cover_url'] ?? 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=100&h=100&fit=crop') ?>" 
+                                        src="<?= htmlspecialchars($coverUrl) ?>" 
                                         alt="<?= htmlspecialchars($r['judul_lagu']) ?>" 
                                         class="w-12 h-12 rounded-xl object-cover bg-slate-800 shadow-md"
                                     >
@@ -58,19 +59,27 @@ require __DIR__ . '/../layouts/header.php';
                                     </span>
                                 </td>
                                 <td class="px-6 py-4">
-                                    <div class="flex items-center text-amber-400 space-x-0.5">
+                                    <div class="flex items-center space-x-0.5" id="history-stars-<?= (int)$r['id_rating'] ?>">
                                         <?php for ($i = 1; $i <= 5; $i++): ?>
-                                            <i data-lucide="star" class="w-4 h-4 <?= $i <= $r['rating_val'] ? 'fill-current' : 'text-slate-700' ?>"></i>
+                                            <button
+                                                type="button"
+                                                data-star="<?= $i ?>"
+                                                onclick="updateHistoryRating(<?= (int)$r['id_rating'] ?>, <?= (int)$r['id_song'] ?>, <?= $i ?>)"
+                                                class="p-0.5 rounded cursor-pointer hover:scale-125 transition-transform <?= $i <= (int)$r['rating_val'] ? 'text-amber-400' : 'text-slate-700 hover:text-amber-400' ?>"
+                                                title="Ubah rating ke <?= $i ?> bintang"
+                                            >
+                                                <i data-lucide="star" class="w-4 h-4 fill-current"></i>
+                                            </button>
                                         <?php endfor; ?>
-                                        <span class="ml-1.5 text-xs font-bold text-slate-200"><?= $r['rating_val'] ?>.0</span>
+                                        <span id="history-score-<?= (int)$r['id_rating'] ?>" class="ml-2 text-xs font-bold text-slate-200"><?= (int)$r['rating_val'] ?>.0</span>
                                     </div>
                                 </td>
-                                <td class="px-6 py-4 text-xs text-slate-400">
+                                <td id="history-updated-<?= (int)$r['id_rating'] ?>" class="px-6 py-4 text-xs text-slate-400">
                                     <?= date('d M Y, H:i', strtotime($r['updated_at'])) ?>
                                 </td>
                                 <td class="px-6 py-4 text-right space-x-2">
                                     <button 
-                                        onclick="playAudio('<?= htmlspecialchars($r['preview_url'] ?? '') ?>', '<?= htmlspecialchars($r['spotify_track_id'] ?? '') ?>', '<?= htmlspecialchars(addslashes($r['judul_lagu'])) ?>', '<?= htmlspecialchars(addslashes($r['nama_artis'])) ?>')"
+                                        onclick='playAudio(<?= json_encode($r['preview_url'] ?? '', JSON_HEX_APOS | JSON_HEX_QUOT) ?>, <?= json_encode($r['spotify_track_id'] ?? '', JSON_HEX_APOS | JSON_HEX_QUOT) ?>, <?= json_encode($r['judul_lagu'], JSON_HEX_APOS | JSON_HEX_QUOT) ?>, <?= json_encode($r['nama_artis'], JSON_HEX_APOS | JSON_HEX_QUOT) ?>, <?= json_encode($coverUrl, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'
                                         class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-brand-400 transition"
                                         title="Dengarkan Audio"
                                     >
@@ -103,5 +112,69 @@ require __DIR__ . '/../layouts/header.php';
         </div>
     <?php endif; ?>
 </div>
+
+<script>
+function updateHistoryRating(idRating, idSong, ratingVal) {
+    const container = document.getElementById('history-stars-' + idRating);
+    if (!container || container.dataset.loading === '1') return;
+    container.dataset.loading = '1';
+
+    const formData = new FormData();
+    formData.append('id_song', idSong);
+    formData.append('rating_val', ratingVal);
+
+    fetch('<?= url("/ratings") ?>', {
+        method: 'POST',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: formData
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            const buttons = container.querySelectorAll('button[data-star]');
+            buttons.forEach(btn => {
+                const starNum = parseInt(btn.getAttribute('data-star'), 10);
+                if (starNum <= ratingVal) {
+                    btn.classList.add('text-amber-400');
+                    btn.classList.remove('text-slate-700');
+                } else {
+                    btn.classList.remove('text-amber-400');
+                    btn.classList.add('text-slate-700');
+                }
+            });
+
+            const scoreEl = document.getElementById('history-score-' + idRating);
+            if (scoreEl) scoreEl.textContent = ratingVal + '.0';
+
+            const updatedEl = document.getElementById('history-updated-' + idRating);
+            if (updatedEl) updatedEl.textContent = 'Baru saja';
+
+            if (data.stats) {
+                const totalEl = document.getElementById('historyTotalRated');
+                const avgEl = document.getElementById('historyAvgRating');
+                if (totalEl && data.stats.total !== undefined) totalEl.textContent = data.stats.total;
+                if (avgEl && data.stats.avg !== undefined) avgEl.textContent = data.stats.avg;
+            }
+
+            if (typeof showToast === 'function') {
+                showToast('⭐ Rating diperbarui menjadi ' + ratingVal + ' bintang!');
+            }
+        } else if (typeof showToast === 'function') {
+            showToast('❌ ' + (data.message || 'Gagal memperbarui rating'));
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        if (typeof showToast === 'function') {
+            showToast('❌ Terjadi kesalahan saat memperbarui rating');
+        }
+    })
+    .finally(() => {
+        container.dataset.loading = '0';
+    });
+}
+</script>
 
 <?php require __DIR__ . '/../layouts/footer.php'; ?>
