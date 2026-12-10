@@ -72,29 +72,6 @@ require __DIR__ . '/../layouts/header.php';
         </button>
     </form>
 
-    <!-- Akun Demo Cepat untuk Evaluasi -->
-    <div class="mt-8 pt-6 border-t border-slate-800/80">
-        <p class="text-xs text-slate-400 mb-2 font-semibold uppercase tracking-wider">Kredensial Cepat Demo:</p>
-        <div class="grid grid-cols-2 gap-2 text-xs">
-            <button 
-                type="button" 
-                onclick="document.querySelector('input[name=email]').value='admin@musicrec.local'; document.querySelector('input[name=password]').value='password';"
-                class="p-2.5 rounded-xl bg-slate-800/70 hover:bg-slate-800 text-slate-300 border border-slate-700/60 text-left transition"
-            >
-                <div class="font-bold text-white">Akun Admin</div>
-                <div class="text-[11px] text-slate-400">admin@musicrec.local</div>
-            </button>
-            <button 
-                type="button" 
-                onclick="document.querySelector('input[name=email]').value='user@musicrec.local'; document.querySelector('input[name=password]').value='password';"
-                class="p-2.5 rounded-xl bg-slate-800/70 hover:bg-slate-800 text-slate-300 border border-slate-700/60 text-left transition"
-            >
-                <div class="font-bold text-white">Akun Pengguna</div>
-                <div class="text-[11px] text-slate-400">user@musicrec.local</div>
-            </button>
-        </div>
-    </div>
-
     <div class="mt-6 text-center text-xs text-slate-400">
         Belum punya akun? 
         <a href="<?= url('/register') ?>" class="text-brand-400 hover:underline font-semibold ml-1">Daftar Akun Baru</a>
