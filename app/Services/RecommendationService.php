@@ -163,12 +163,17 @@ class RecommendationService
                             $origName = $artistDisplayNames[$topArtistKey] ?? $topArtistKey;
                             $fetched = $spotifyService->searchTracks('artist:"' . $origName . '"', 3);
                             foreach ($fetched as $fTrack) {
-                                $newId = Song::upsert($fTrack);
-                                if ($newId && !in_array($newId, $ratedSongIds) && !isset($existingIdsMap[$newId])) {
-                                    $fTrack['id_song'] = $newId;
-                                    $allSongs[] = $fTrack;
-                                    $existingIdsMap[$newId] = true;
-                                    $unratedCount++;
+                                try {
+                                    $newId = Song::upsert($fTrack);
+                                    if ($newId && !in_array($newId, $ratedSongIds) && !isset($existingIdsMap[$newId])) {
+                                        $fTrack['id_song'] = $newId;
+                                        $allSongs[] = $fTrack;
+                                        $existingIdsMap[$newId] = true;
+                                        $unratedCount++;
+                                    }
+                                } catch (\Throwable $e) {
+                                    // Lewati track yang gagal disimpan agar dashboard tidak crash
+                                    continue;
                                 }
                             }
                         }

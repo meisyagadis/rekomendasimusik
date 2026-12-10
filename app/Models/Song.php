@@ -40,16 +40,32 @@ class Song
         return $song ?: null;
     }
 
+    private static function clamp(?string $value, int $maxLength): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+        return mb_strlen($value, 'UTF-8') > $maxLength
+            ? mb_substr($value, 0, $maxLength, 'UTF-8')
+            : $value;
+    }
+
     public static function upsert(array $data): int
     {
         $pdo = Database::getConnection();
 
+        $spotifyTrackId = self::clamp($data['spotify_track_id'] ?? null, 100) ?? '';
+        $judulLagu = self::clamp($data['judul_lagu'] ?? null, 150) ?? '';
+        $namaArtis = self::clamp($data['nama_artis'] ?? null, 150) ?? '';
+        $genre = self::clamp($data['genre'] ?? null, 100);
+        $emotion = self::clamp($data['emotion'] ?? null, 50);
+
         // 1. Cek apakah lagu sudah ada berdasarkan spotify_track_id
-        $existing = self::findBySpotifyTrackId($data['spotify_track_id']);
+        $existing = self::findBySpotifyTrackId($spotifyTrackId);
 
         // 2. Jika tidak ada via track_id, cek apakah sudah ada lagu dengan Judul & Artis yang sama (Deduplikasi Otomatis)
-        if (!$existing && !empty($data['judul_lagu']) && !empty($data['nama_artis'])) {
-            $existing = self::findByTitleAndArtist($data['judul_lagu'], $data['nama_artis']);
+        if (!$existing && $judulLagu !== '' && $namaArtis !== '') {
+            $existing = self::findByTitleAndArtist($judulLagu, $namaArtis);
         }
 
         if ($existing) {
@@ -67,9 +83,9 @@ class Song
                 WHERE id_song = ?
             ");
             $stmt->execute([
-                $data['spotify_track_id'] ?? null,
-                $data['genre'] ?? null,
-                $data['emotion'] ?? null,
+                $spotifyTrackId !== '' ? $spotifyTrackId : null,
+                $genre,
+                $emotion,
                 $data['lirik'] ?? null,
                 $data['lirik'] ?? '',
                 $data['lirik'] ?? null,
@@ -88,11 +104,11 @@ class Song
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
         $stmt->execute([
-            $data['spotify_track_id'],
-            $data['judul_lagu'],
-            $data['nama_artis'],
-            $data['genre'] ?? null,
-            $data['emotion'] ?? null,
+            $spotifyTrackId,
+            $judulLagu,
+            $namaArtis,
+            $genre,
+            $emotion,
             $data['lirik'] ?? null,
             $data['reff'] ?? null,
             $data['album_cover_url'] ?? null,
