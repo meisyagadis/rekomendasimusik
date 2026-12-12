@@ -40,8 +40,8 @@ class RegisterController extends Controller
 
         if (empty($password)) {
             $errors['password'] = 'Kata sandi wajib diisi.';
-        } elseif (strlen($password) < 6) {
-            $errors['password'] = 'Kata sandi minimal 6 karakter.';
+        } elseif (mb_strlen($password, 'UTF-8') < 6) {
+            $errors['password'] = 'Kata sandi minimal harus 6 karakter atau lebih.';
         }
 
         if ($password !== $confirm) {

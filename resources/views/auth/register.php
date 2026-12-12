@@ -15,13 +15,19 @@ require __DIR__ . '/../layouts/header.php';
         <p class="text-sm text-slate-400 mt-1">Daftar sekarang untuk rekomendasi musik yang sesuai seleramu</p>
     </div>
 
-    <?php if (!empty($errors['general'])): ?>
-        <div class="mb-5 p-3 rounded-xl bg-rose-950/50 border border-rose-500/30 text-rose-300 text-sm">
-            <?= htmlspecialchars($errors['general']) ?>
+    <?php if (!empty($errors['general']) || !empty($errors['password'])): ?>
+        <div class="mb-5 p-3.5 rounded-xl bg-rose-950/50 border border-rose-500/30 text-rose-300 text-sm flex items-center space-x-2">
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-400 flex-shrink-0"></i>
+            <span><?= htmlspecialchars($errors['general'] ?? $errors['password']) ?></span>
         </div>
     <?php endif; ?>
 
-    <form action="<?= url('/register') ?>" method="POST" class="space-y-4">
+    <div id="clientPasswordAlert" class="hidden mb-5 p-3.5 rounded-xl bg-rose-950/50 border border-rose-500/30 text-rose-300 text-sm flex items-center space-x-2">
+        <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-400 flex-shrink-0"></i>
+        <span id="clientPasswordAlertMsg">Kata sandi harus terdiri dari minimal 6 karakter.</span>
+    </div>
+
+    <form id="registerForm" action="<?= url('/register') ?>" method="POST" class="space-y-4">
         <?= csrf_field() ?>
 
         <div>
@@ -71,6 +77,7 @@ require __DIR__ . '/../layouts/header.php';
                     <i data-lucide="lock" class="w-4 h-4"></i>
                 </span>
                 <input 
+                    id="registerPassword"
                     type="password" 
                     name="password" 
                     required 
@@ -115,5 +122,26 @@ require __DIR__ . '/../layouts/header.php';
         <a href="<?= url('/login') ?>" class="text-brand-400 hover:underline font-semibold ml-1">Masuk Sekarang</a>
     </div>
 </div>
+
+<script>
+document.getElementById('registerForm').addEventListener('submit', function (e) {
+    const passwordInput = document.getElementById('registerPassword');
+    const alertBox = document.getElementById('clientPasswordAlert');
+    const alertMsg = document.getElementById('clientPasswordAlertMsg');
+    const passwordVal = passwordInput ? passwordInput.value : '';
+
+    if (passwordVal.length < 6) {
+        e.preventDefault();
+        const message = 'Kata sandi minimal harus 6 karakter atau lebih.';
+        if (alertMsg) alertMsg.textContent = message;
+        if (alertBox) alertBox.classList.remove('hidden');
+        alert(message);
+        if (passwordInput) passwordInput.focus();
+        return;
+    }
+
+    if (alertBox) alertBox.classList.add('hidden');
+});
+</script>
 
 <?php require __DIR__ . '/../layouts/footer.php'; ?>
