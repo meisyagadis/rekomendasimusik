@@ -17,6 +17,11 @@ require __DIR__ . '/../layouts/header.php';
     <form action="<?= url('/onboarding/genre') ?>" method="POST" id="genreForm">
         <?= csrf_field() ?>
 
+        <div id="genreAlert" class="hidden mb-6 p-3.5 rounded-xl bg-rose-950/60 border border-rose-500/40 text-rose-300 text-sm flex items-center space-x-2">
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-400 flex-shrink-0"></i>
+            <span>Wajib memilih minimal 1 genre musik terlebih dahulu sebelum melanjutkan.</span>
+        </div>
+
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5 mb-8">
             <?php foreach ($genres as $genre): ?>
                 <?php $isSelected = in_array($genre['nama_genre'], $selected ?? []); ?>
@@ -58,14 +63,30 @@ require __DIR__ . '/../layouts/header.php';
 </div>
 
 <script>
-    // Pastikan styling aktif secara real-time saat kartu diklik
     document.addEventListener('DOMContentLoaded', function () {
+        const form = document.getElementById('genreForm');
         const checkboxes = document.querySelectorAll('.genre-checkbox');
+        const genreAlert = document.getElementById('genreAlert');
+
         checkboxes.forEach(cb => {
             cb.addEventListener('change', function () {
-                // Tailwind peer-checked otomatis menangani, baris ini memastikan kompatibilitas
+                const anyChecked = Array.from(checkboxes).some(item => item.checked);
+                if (anyChecked && genreAlert) {
+                    genreAlert.classList.add('hidden');
+                }
             });
         });
+
+        if (form) {
+            form.addEventListener('submit', function (e) {
+                const anyChecked = Array.from(checkboxes).some(item => item.checked);
+                if (!anyChecked) {
+                    e.preventDefault();
+                    if (genreAlert) genreAlert.classList.remove('hidden');
+                    alert('Wajib memilih minimal 1 genre musik terlebih dahulu!');
+                }
+            });
+        }
     });
 </script>
 
