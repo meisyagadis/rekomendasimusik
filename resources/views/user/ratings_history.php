@@ -123,10 +123,12 @@ function updateHistoryRating(idRating, idSong, ratingVal) {
     formData.append('id_song', idSong);
     formData.append('rating_val', ratingVal);
 
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
     fetch('<?= url("/ratings") ?>', {
         method: 'POST',
         headers: {
-            'X-Requested-With': 'XMLHttpRequest'
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRF-TOKEN': csrfMeta ? csrfMeta.getAttribute('content') : ''
         },
         body: formData
     })

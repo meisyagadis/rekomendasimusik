@@ -6,8 +6,9 @@ RUN docker-php-ext-install pdo_mysql
 # Aktifkan Apache mod_rewrite untuk routing .htaccess
 RUN a2enmod rewrite
 
-# Izinkan .htaccess di /var/www/html dan nonaktifkan directory listing
-RUN printf "<Directory /var/www/html>\n\tAllowOverride All\n\tOptions -Indexes +FollowSymLinks\n\tRequire all granted\n</Directory>\n" > /etc/apache2/conf-enabled/app.conf
+# Izinkan .htaccess di /var/www/html, nonaktifkan directory listing & versi server Apache
+RUN printf "<Directory /var/www/html>\n\tAllowOverride All\n\tOptions -Indexes +FollowSymLinks\n\tRequire all granted\n</Directory>\nServerTokens Prod\nServerSignature Off\n" > /etc/apache2/conf-enabled/app.conf \
+    && printf "expose_php = Off\ndisplay_errors = Off\nlog_errors = On\n" > /usr/local/etc/php/conf.d/security.ini
 
 WORKDIR /var/www/html
 
