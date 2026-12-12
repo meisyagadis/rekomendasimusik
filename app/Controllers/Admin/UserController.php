@@ -36,6 +36,7 @@ class UserController extends Controller
 
     public function store()
     {
+        require_csrf(false, '/admin/users');
         $nama = trim($_POST['nama'] ?? '');
         $email = trim($_POST['email'] ?? '');
         $password = $_POST['password'] ?? '';
@@ -112,6 +113,7 @@ class UserController extends Controller
 
     public function update(array $params)
     {
+        require_csrf(false, '/admin/users');
         $id = (int)($params['id_user'] ?? 0);
         $user = User::findById($id);
 
@@ -184,6 +186,7 @@ class UserController extends Controller
 
     public function destroy(array $params)
     {
+        require_csrf(false, '/admin/users');
         $id = (int)($params['id_user'] ?? 0);
         $currentAdmin = auth_user();
 

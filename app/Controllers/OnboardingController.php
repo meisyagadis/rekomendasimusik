@@ -28,6 +28,7 @@ class OnboardingController extends Controller
 
     public function store()
     {
+        require_csrf(false, '/onboarding/genre');
         $user = auth_user();
         $selectedGenres = $_POST['genres'] ?? [];
 

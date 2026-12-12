@@ -54,10 +54,12 @@
             formData.append('preview_url', songData.preview_url || '');
             formData.append('rating_val', ratingVal);
 
+            const csrfMeta = document.querySelector('meta[name="csrf-token"]');
             fetch('<?= url("/ratings") ?>', {
                 method: 'POST',
                 headers: {
-                    'X-Requested-With': 'XMLHttpRequest'
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': csrfMeta ? csrfMeta.getAttribute('content') : ''
                 },
                 body: formData
             })
@@ -107,6 +109,23 @@
             }, 3000);
         }
 
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function safeMediaUrl(url, fallback) {
+            const raw = String(url ?? '').trim();
+            if (/^https?:\/\//i.test(raw)) {
+                return escapeHtml(raw);
+            }
+            return escapeHtml(fallback || '');
+        }
+
         // Audio preview 30 detik / Spotify player modal
         let previewTimer = null;
 
@@ -115,27 +134,31 @@
             const content = document.getElementById('modalPlayerContent');
             if (previewTimer) clearInterval(previewTimer);
 
-            const displayCover = coverUrl || 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=350&h=350&fit=crop&q=80';
+            const displayCover = safeMediaUrl(coverUrl, 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=350&h=350&fit=crop&q=80');
+            const safeTitle = escapeHtml(title);
+            const safeArtist = escapeHtml(artist);
+            const safePreview = safeMediaUrl(previewUrl, '');
+            const safeSpotifyId = encodeURIComponent(String(spotifyId ?? '').replace(/[^a-zA-Z0-9_-]/g, ''));
 
-            if (previewUrl && previewUrl !== 'null' && previewUrl !== '') {
+            if (safePreview !== '' && previewUrl !== 'null') {
                 content.innerHTML = `
                     <div class="space-y-5">
                         <div class="flex items-center space-x-4">
-                            <img src="${displayCover}" alt="${title}" class="w-16 h-16 rounded-2xl object-cover shadow-lg border border-[#273a63]">
+                            <img src="${displayCover}" alt="${safeTitle}" class="w-16 h-16 rounded-2xl object-cover shadow-lg border border-[#273a63]">
                             <div class="flex-1 min-w-0">
                                 <div class="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-950/80 text-indigo-300 border border-indigo-700/60 mb-1">
                                     <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse"></span>
                                     <span>Cuplikan Audio 50 Detik</span>
                                 </div>
-                                <h3 class="font-extrabold text-white text-base truncate">${title}</h3>
-                                <p class="text-xs text-slate-400 truncate">${artist}</p>
+                                <h3 class="font-extrabold text-white text-base truncate">${safeTitle}</h3>
+                                <p class="text-xs text-slate-400 truncate">${safeArtist}</p>
                             </div>
                         </div>
 
                         <!-- Audio Element & Progress Bar 50 Detik -->
                         <div class="p-4 rounded-2xl bg-[#0b0f19] border border-[#223152] space-y-3">
                             <audio id="html5AudioPlayer" controls autoplay class="w-full h-10 rounded-xl">
-                                <source src="${previewUrl}" type="audio/mpeg">
+                                <source src="${safePreview}" type="audio/mpeg">
                                 Browser Anda tidak mendukung elemen audio.
                             </audio>
                             <div class="flex items-center justify-between text-[11px] text-slate-400">
@@ -194,12 +217,12 @@
                                 <i data-lucide="disc-3" class="w-5 h-5 animate-spin"></i>
                             </div>
                             <div>
-                                <h3 class="font-bold text-white text-base leading-tight">${title}</h3>
-                                <p class="text-xs text-slate-400">${artist} • Spotify Preview Player</p>
+                                <h3 class="font-bold text-white text-base leading-tight">${safeTitle}</h3>
+                                <p class="text-xs text-slate-400">${safeArtist} • Spotify Preview Player</p>
                             </div>
                         </div>
                         <iframe 
-                            src="https://open.spotify.com/embed/track/${spotifyId}?utm_source=generator&theme=0" 
+                            src="https://open.spotify.com/embed/track/${safeSpotifyId}?utm_source=generator&theme=0" 
                             width="100%" 
                             height="152" 
                             frameBorder="0" 

@@ -38,6 +38,7 @@ class DatasetSyncController extends Controller
      */
     public function createSong()
     {
+        require_csrf(false, '/admin/dataset');
         $judulLagu = trim($_POST['judul_lagu'] ?? '');
         $namaArtis = trim($_POST['nama_artis'] ?? '');
         $genre = trim($_POST['genre'] ?? 'Pop');
@@ -70,7 +71,8 @@ class DatasetSyncController extends Controller
 
             set_flash('success', "Lagu '{$judulLagu}' oleh {$namaArtis} berhasil ditambahkan ke katalog!");
         } catch (\Exception $e) {
-            set_flash('error', "Gagal menambahkan lagu: " . $e->getMessage());
+            error_log('createSong error: ' . $e->getMessage());
+            set_flash('error', 'Gagal menambahkan lagu ke katalog.');
         }
 
         redirect('/admin/dataset');
@@ -165,6 +167,7 @@ class DatasetSyncController extends Controller
      */
     public function uploadCSV()
     {
+        require_csrf(false, '/admin/dataset');
         if (!isset($_FILES['csv_file']) || $_FILES['csv_file']['error'] === UPLOAD_ERR_NO_FILE) {
             set_flash('error', 'Silakan pilih file CSV terlebih dahulu sebelum mengunggah.');
             redirect('/admin/dataset');
@@ -268,6 +271,7 @@ class DatasetSyncController extends Controller
      */
     public function sync()
     {
+        require_csrf(false, '/admin/dataset');
         $admin = auth_user();
         $sumber = $_POST['sumber'] ?? 'kaggle';
         if (!in_array($sumber, ['kaggle', 'spotify', 'embedding'])) {
@@ -393,6 +397,7 @@ class DatasetSyncController extends Controller
      */
     public function saveSpotifyKey()
     {
+        require_csrf(false, '/admin/dataset');
         $clientId = trim($_POST['client_id'] ?? '');
         $clientSecret = trim($_POST['client_secret'] ?? '');
 
@@ -402,8 +407,10 @@ class DatasetSyncController extends Controller
             return;
         }
 
-        $configContent = "<?php\n// config/spotify.php\n\nreturn [\n    'client_id' => '{$clientId}',\n    'client_secret' => '{$clientSecret}',\n    'timeout' => 10,\n];\n";
-        file_put_contents(__DIR__ . '/../../../config/spotify.php', $configContent);
+        $exportId = var_export($clientId, true);
+        $exportSecret = var_export($clientSecret, true);
+        $configContent = "<?php\n// config/spotify.local.php\n\nreturn [\n    'client_id' => {$exportId},\n    'client_secret' => {$exportSecret},\n];\n";
+        file_put_contents(__DIR__ . '/../../../config/spotify.local.php', $configContent);
 
         set_flash('success', 'Kredensial Spotify API berhasil disimpan dan diaktifkan!');
         redirect('/admin/dataset');

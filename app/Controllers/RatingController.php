@@ -30,6 +30,7 @@ class RatingController extends Controller
      */
     public function store()
     {
+        require_csrf(true);
         $user = auth_user();
         $songId = (int)($_POST['id_song'] ?? 0);
         $val = (int)($_POST['rating_val'] ?? 0);
@@ -87,6 +88,7 @@ class RatingController extends Controller
      */
     public function destroy(array $params)
     {
+        require_csrf(false, '/ratings/riwayat');
         $user = auth_user();
         $idRating = (int)($params['id_rating'] ?? 0);
 

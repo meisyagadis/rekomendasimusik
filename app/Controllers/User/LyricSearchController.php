@@ -22,6 +22,7 @@ class LyricSearchController extends Controller
 
     public function search()
     {
+        require_csrf(false, '/search/lyric');
         $user = auth_user();
         $query = trim($_POST['query'] ?? $_GET['q'] ?? '');
 

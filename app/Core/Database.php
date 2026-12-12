@@ -26,7 +26,9 @@ class Database
                     $adminPdo->exec("CREATE DATABASE IF NOT EXISTS `{$config['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
                     self::$instance = new PDO($dsn, $config['username'], $config['password'], $config['options']);
                 } else {
-                    die("Database connection failed: " . $e->getMessage());
+                    error_log("Database connection failed: " . $e->getMessage());
+                    http_response_code(500);
+                    die("Terjadi kesalahan koneksi database.");
                 }
             }
         }

@@ -17,6 +17,7 @@ class RegisterController extends Controller
 
     public function register()
     {
+        require_csrf(false, '/register');
         $nama = trim($_POST['nama'] ?? '');
         $email = trim($_POST['email'] ?? '');
         $password = $_POST['password'] ?? '';
@@ -66,7 +67,11 @@ class RegisterController extends Controller
             'onboarding_selesai' => 0
         ]);
 
+        session_regenerate_id(true);
         $newUser = User::findById($userId);
+        if ($newUser) {
+            unset($newUser['password']);
+        }
         $_SESSION['user'] = $newUser;
 
         set_flash('success', 'Registrasi berhasil! Silakan pilih genre musik favoritmu.');

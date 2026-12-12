@@ -2,6 +2,17 @@
 // app/Core/Helpers.php
 
 if (session_status() === PHP_SESSION_NONE) {
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https');
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'secure' => $isHttps,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
     session_start();
 }
 
@@ -88,5 +99,23 @@ function csrf_field(): string
 function verify_csrf(): bool
 {
     $token = $_POST['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
-    return hash_equals($_SESSION['csrf_token'] ?? '', $token);
+    return is_string($token) && $token !== '' && hash_equals($_SESSION['csrf_token'] ?? '', $token);
+}
+
+/**
+ * Validasi CSRF token dan hentikan request bila tidak valid
+ */
+function require_csrf(bool $asJson = false, string $redirectPath = '/'): void
+{
+    if (verify_csrf()) {
+        return;
+    }
+
+    if ($asJson) {
+        json_response(['success' => false, 'message' => 'Token keamanan (CSRF) tidak valid. Silakan muat ulang halaman.'], 403);
+    }
+
+    set_flash('error', 'Sesi keamanan tidak valid atau kedaluwarsa. Silakan coba lagi.');
+    redirect($redirectPath);
+    exit;
 }

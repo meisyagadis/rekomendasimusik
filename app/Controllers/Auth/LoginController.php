@@ -17,6 +17,7 @@ class LoginController extends Controller
 
     public function login()
     {
+        require_csrf(false, '/login');
         $email = trim($_POST['email'] ?? '');
         $password = $_POST['password'] ?? '';
 
@@ -35,6 +36,8 @@ class LoginController extends Controller
             if (!$user || !password_verify($password, $user['password'])) {
                 $errors['general'] = 'Email atau kata sandi salah. Silakan periksa kembali.';
             } else {
+                // Regenerate session ID untuk mencegah Session Fixation
+                session_regenerate_id(true);
                 // Set session
                 unset($user['password']); // Hapus password dari memory session
                 $_SESSION['user'] = $user;
@@ -63,7 +66,12 @@ class LoginController extends Controller
 
     public function logout()
     {
-        unset($_SESSION['user']);
+        require_csrf(false, '/');
+        $_SESSION = [];
+        if (ini_get('session.use_cookies')) {
+            $params = session_get_cookie_params();
+            setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
+        }
         session_destroy();
         redirect('/login');
     }
