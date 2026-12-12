@@ -118,6 +118,147 @@ require __DIR__ . '/../layouts/header.php';
         </div>
     </div>
 
+    <!-- Daftar Katalog Lagu (songs) dengan Fitur Cari & Hapus -->
+    <div class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h2 class="text-lg font-bold text-white tracking-tight flex items-center space-x-2">
+                <i data-lucide="music" class="w-5 h-5 text-brand-400"></i>
+                <span>Katalog Lagu dalam Database (<?= $songsTotal ?? $totalSongs ?>)</span>
+            </h2>
+
+            <form action="<?= url('/admin/dataset') ?>" method="GET" class="flex items-center gap-2 max-w-sm w-full">
+                <div class="relative flex-1">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400">
+                        <i data-lucide="search" class="w-4 h-4"></i>
+                    </span>
+                    <input 
+                        type="text" 
+                        name="search" 
+                        value="<?= htmlspecialchars($search ?? '') ?>" 
+                        placeholder="Cari judul, artis, atau genre..." 
+                        class="w-full pl-10 pr-4 py-2 bg-slate-900 border border-slate-800 rounded-xl text-slate-100 placeholder-slate-400 text-xs focus:outline-none focus:border-brand-500 transition"
+                    >
+                </div>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition">
+                    Cari
+                </button>
+                <?php if (!empty($search)): ?>
+                    <a href="<?= url('/admin/dataset') ?>" class="px-2.5 py-2 text-xs text-slate-400 hover:text-white">Reset</a>
+                <?php endif; ?>
+            </form>
+        </div>
+
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm text-slate-300">
+                    <thead class="bg-slate-950/80 text-xs uppercase font-semibold text-slate-400 border-b border-slate-800">
+                        <tr>
+                            <th scope="col" class="px-6 py-4">ID</th>
+                            <th scope="col" class="px-6 py-4">Lagu</th>
+                            <th scope="col" class="px-6 py-4">Genre & Emosi</th>
+                            <th scope="col" class="px-6 py-4">Sumber</th>
+                            <th scope="col" class="px-6 py-4 text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-800/80">
+                        <?php if (!empty($songs)): ?>
+                            <?php foreach ($songs as $s): ?>
+                                <?php $songCover = !empty($s['album_cover_url']) ? $s['album_cover_url'] : 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=100&h=100&fit=crop'; ?>
+                                <tr class="hover:bg-slate-800/40 transition">
+                                    <td class="px-6 py-4 font-mono text-xs text-slate-500">#<?= (int)$s['id_song'] ?></td>
+                                    <td class="px-6 py-4">
+                                        <div class="flex items-center space-x-3">
+                                            <img 
+                                                src="<?= htmlspecialchars($songCover) ?>" 
+                                                alt="<?= htmlspecialchars($s['judul_lagu']) ?>" 
+                                                onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=100&h=100&fit=crop';"
+                                                class="w-10 h-10 rounded-lg object-cover bg-slate-800 flex-shrink-0"
+                                            >
+                                            <div>
+                                                <div class="font-bold text-white text-sm"><?= htmlspecialchars($s['judul_lagu']) ?></div>
+                                                <div class="text-xs text-slate-400"><?= htmlspecialchars($s['nama_artis']) ?></div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="px-2 py-0.5 rounded text-xs bg-slate-800 text-slate-300 border border-slate-700/60">
+                                                <?= htmlspecialchars($s['genre'] ?? '-') ?>
+                                            </span>
+                                            <?php if (!empty($s['emotion'])): ?>
+                                                <span class="px-2 py-0.5 rounded text-[11px] bg-indigo-950/60 text-indigo-300 border border-indigo-800/50 capitalize">
+                                                    <?= htmlspecialchars($s['emotion']) ?>
+                                                </span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4 text-xs">
+                                        <?php if (empty($s['lirik'])): ?>
+                                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950/60 text-emerald-400 border border-emerald-800">
+                                                Spotify API
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-950/60 text-indigo-300 border border-indigo-800">
+                                                Dataset
+                                            </span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="px-6 py-4 text-right">
+                                        <form action="<?= url('/admin/songs/' . (int)$s['id_song']) ?>" method="POST" class="inline" onsubmit='return confirm(<?= json_encode("Hapus lagu " . $s["judul_lagu"] . " dari database?", JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'>
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="_method" value="DELETE">
+                                            <button type="submit" class="p-2 rounded-lg bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-400 transition" title="Hapus Lagu">
+                                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php else: ?>
+                            <tr>
+                                <td colspan="5" class="px-6 py-8 text-center text-slate-400 text-xs">
+                                    Tidak ada lagu yang ditemukan.
+                                </td>
+                            </tr>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <?php if (($totalPages ?? 1) > 1): ?>
+                <?php
+                    $queryPrefix = !empty($search) ? 'search=' . urlencode($search) . '&' : '';
+                    $startPage = max(1, ($page ?? 1) - 2);
+                    $endPage = min($totalPages, ($page ?? 1) + 2);
+                ?>
+                <div class="px-6 py-4 bg-slate-950 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-400">
+                    <div>Halaman <?= $page ?> dari <?= $totalPages ?></div>
+                    <div class="flex items-center space-x-1">
+                        <?php if ($page > 1): ?>
+                            <a href="<?= url('/admin/dataset?' . $queryPrefix . 'page=' . ($page - 1)) ?>" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300 transition">Prev</a>
+                        <?php endif; ?>
+                        <?php if ($startPage > 1): ?>
+                            <a href="<?= url('/admin/dataset?' . $queryPrefix . 'page=1') ?>" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300 transition">1</a>
+                            <?php if ($startPage > 2): ?><span class="px-1 text-slate-600">...</span><?php endif; ?>
+                        <?php endif; ?>
+                        <?php for ($p = $startPage; $p <= $endPage; $p++): ?>
+                            <a href="<?= url('/admin/dataset?' . $queryPrefix . 'page=' . $p) ?>" class="px-3 py-1.5 rounded-lg border transition <?= $p === $page ? 'bg-brand-500 border-brand-500 text-slate-950 font-bold' : 'bg-slate-900 border-slate-800 hover:bg-slate-800 text-slate-300' ?>">
+                                <?= $p ?>
+                            </a>
+                        <?php endfor; ?>
+                        <?php if ($endPage < $totalPages): ?>
+                            <?php if ($endPage < $totalPages - 1): ?><span class="px-1 text-slate-600">...</span><?php endif; ?>
+                            <a href="<?= url('/admin/dataset?' . $queryPrefix . 'page=' . $totalPages) ?>" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300 transition"><?= $totalPages ?></a>
+                        <?php endif; ?>
+                        <?php if ($page < $totalPages): ?>
+                            <a href="<?= url('/admin/dataset?' . $queryPrefix . 'page=' . ($page + 1)) ?>" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300 transition">Next</a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
+        </div>
+    </div>
+
     <!-- Riwayat & Log Sinkronisasi (sync_logs) -->
     <div class="space-y-4">
         <h2 class="text-lg font-bold text-white tracking-tight flex items-center space-x-2">
@@ -138,6 +279,7 @@ require __DIR__ . '/../layouts/header.php';
                             <th scope="col" class="px-6 py-4">Gagal</th>
                             <th scope="col" class="px-6 py-4">Eksekutor</th>
                             <th scope="col" class="px-6 py-4">Waktu Mulai</th>
+                            <th scope="col" class="px-6 py-4 text-right">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-800/80">
@@ -167,11 +309,20 @@ require __DIR__ . '/../layouts/header.php';
                                     <td class="px-6 py-4 text-xs text-rose-400 font-semibold"><?= $l['gagal'] ?></td>
                                     <td class="px-6 py-4 text-xs text-slate-400"><?= htmlspecialchars($l['nama_admin'] ?? 'System') ?></td>
                                     <td class="px-6 py-4 text-xs text-slate-400"><?= date('d M Y, H:i:s', strtotime($l['mulai_at'])) ?></td>
+                                    <td class="px-6 py-4 text-right">
+                                        <form action="<?= url('/admin/dataset/logs/' . (int)$l['id_sync']) ?>" method="POST" class="inline" onsubmit="return confirm('Hapus log sinkronisasi #<?= (int)$l['id_sync'] ?>?')">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="_method" value="DELETE">
+                                            <button type="submit" class="p-2 rounded-lg bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-400 transition" title="Hapus Log">
+                                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                            </button>
+                                        </form>
+                                    </td>
                                 </tr>
                             <?php endforeach; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="8" class="px-6 py-8 text-center text-slate-400 text-xs">
+                                <td colspan="9" class="px-6 py-8 text-center text-slate-400 text-xs">
                                     Belum ada log aktivitas sinkronisasi. Klik tombol di atas untuk memulai sinkronisasi dataset.
                                 </td>
                             </tr>

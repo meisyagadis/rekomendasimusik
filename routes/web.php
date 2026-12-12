@@ -63,6 +63,8 @@ $router->delete('/admin/users/{id_user}', [UserController::class, 'destroy'], [A
 $router->get('/admin/dataset', [DatasetSyncController::class, 'index'], [AuthMiddleware::class, EnsureRoleAdmin::class]);
 $router->post('/admin/dataset/sync', [DatasetSyncController::class, 'sync'], [AuthMiddleware::class, EnsureRoleAdmin::class]);
 $router->post('/admin/songs/create', [DatasetSyncController::class, 'createSong'], [AuthMiddleware::class, EnsureRoleAdmin::class]);
+$router->delete('/admin/songs/{id_song}', [DatasetSyncController::class, 'deleteSong'], [AuthMiddleware::class, EnsureRoleAdmin::class]);
+$router->delete('/admin/dataset/logs/{id_sync}', [DatasetSyncController::class, 'deleteLog'], [AuthMiddleware::class, EnsureRoleAdmin::class]);
 $router->post('/admin/dataset/upload', [DatasetSyncController::class, 'uploadCSV'], [AuthMiddleware::class, EnsureRoleAdmin::class]);
 $router->post('/admin/dataset/spotify-key', [DatasetSyncController::class, 'saveSpotifyKey'], [AuthMiddleware::class, EnsureRoleAdmin::class]);
 

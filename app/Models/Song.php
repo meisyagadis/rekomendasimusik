@@ -185,4 +185,53 @@ class Song
         $pdo = Database::getConnection();
         return (int)$pdo->query("SELECT COUNT(*) FROM songs")->fetchColumn();
     }
+
+    public static function paginate(int $page = 1, int $perPage = 10, string $search = ''): array
+    {
+        $pdo = Database::getConnection();
+        $page = max(1, $page);
+        $offset = ($page - 1) * $perPage;
+
+        $whereClause = "";
+        $params = [];
+        if ($search !== '') {
+            $whereClause = "WHERE judul_lagu LIKE ? OR nama_artis LIKE ? OR genre LIKE ?";
+            $term = "%{$search}%";
+            $params = [$term, $term, $term];
+        }
+
+        $countStmt = $pdo->prepare("SELECT COUNT(*) FROM songs $whereClause");
+        $countStmt->execute($params);
+        $total = (int)$countStmt->fetchColumn();
+
+        $dataStmt = $pdo->prepare("
+            SELECT id_song, spotify_track_id, judul_lagu, nama_artis, genre, emotion, lirik, album_cover_url, created_at
+            FROM songs
+            $whereClause
+            ORDER BY id_song DESC
+            LIMIT ? OFFSET ?
+        ");
+        foreach ($params as $k => $v) {
+            $dataStmt->bindValue($k + 1, $v);
+        }
+        $dataStmt->bindValue(count($params) + 1, $perPage, PDO::PARAM_INT);
+        $dataStmt->bindValue(count($params) + 2, $offset, PDO::PARAM_INT);
+        $dataStmt->execute();
+
+        return [
+            'data' => $dataStmt->fetchAll(),
+            'total' => $total,
+            'page' => $page,
+            'per_page' => $perPage,
+            'total_pages' => max(1, (int)ceil($total / $perPage))
+        ];
+    }
+
+    public static function delete(int $idSong): bool
+    {
+        $pdo = Database::getConnection();
+        $stmt = $pdo->prepare("DELETE FROM songs WHERE id_song = ?");
+        $stmt->execute([$idSong]);
+        return $stmt->rowCount() > 0;
+    }
 }

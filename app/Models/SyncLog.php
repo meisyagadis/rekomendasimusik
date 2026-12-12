@@ -43,4 +43,12 @@ class SyncLog
         $stmt->execute();
         return $stmt->fetchAll();
     }
+
+    public static function delete(int $idSync): bool
+    {
+        $pdo = Database::getConnection();
+        $stmt = $pdo->prepare("DELETE FROM sync_logs WHERE id_sync = ?");
+        $stmt->execute([$idSync]);
+        return $stmt->rowCount() > 0;
+    }
 }

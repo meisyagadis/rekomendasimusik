@@ -16,11 +16,20 @@ class DatasetSyncController extends Controller
         $totalSongs = Song::countAll();
         $spotifyService = new SpotifyService();
 
+        $page = max(1, (int)($_GET['page'] ?? 1));
+        $search = trim($_GET['search'] ?? '');
+        $songsPaginated = Song::paginate($page, 10, $search);
+
         $this->view('admin.dataset', [
             'title' => 'Sinkronisasi Dataset & Kelola Lagu — Admin MusicRec',
             'logs' => $logs,
             'totalSongs' => $totalSongs,
-            'isSpotifyConfigured' => $spotifyService->isConfigured()
+            'isSpotifyConfigured' => $spotifyService->isConfigured(),
+            'songs' => $songsPaginated['data'],
+            'songsTotal' => $songsPaginated['total'],
+            'page' => $songsPaginated['page'],
+            'totalPages' => $songsPaginated['total_pages'],
+            'search' => $search
         ]);
     }
 
@@ -241,6 +250,56 @@ class DatasetSyncController extends Controller
         file_put_contents(__DIR__ . '/../../../config/spotify.php', $configContent);
 
         set_flash('success', 'Kredensial Spotify API berhasil disimpan dan diaktifkan!');
+        redirect('/admin/dataset');
+    }
+
+    /**
+     * Menghapus lagu dari katalog database (songs)
+     */
+    public function deleteSong(array $params)
+    {
+        if (!verify_csrf()) {
+            set_flash('error', 'Token keamanan tidak valid. Silakan coba lagi.');
+            redirect('/admin/dataset');
+            return;
+        }
+
+        $idSong = (int)($params['id_song'] ?? 0);
+        $song = $idSong > 0 ? Song::findById($idSong) : null;
+
+        if (!$song) {
+            set_flash('error', 'Lagu tidak ditemukan.');
+            redirect('/admin/dataset');
+            return;
+        }
+
+        if (Song::delete($idSong)) {
+            set_flash('success', "Lagu '{$song['judul_lagu']}' oleh {$song['nama_artis']} berhasil dihapus.");
+        } else {
+            set_flash('error', 'Gagal menghapus lagu.');
+        }
+
+        redirect('/admin/dataset');
+    }
+
+    /**
+     * Menghapus log riwayat sinkronisasi (sync_logs)
+     */
+    public function deleteLog(array $params)
+    {
+        if (!verify_csrf()) {
+            set_flash('error', 'Token keamanan tidak valid. Silakan coba lagi.');
+            redirect('/admin/dataset');
+            return;
+        }
+
+        $idSync = (int)($params['id_sync'] ?? 0);
+        if ($idSync > 0 && SyncLog::delete($idSync)) {
+            set_flash('success', "Log sinkronisasi #{$idSync} berhasil dihapus.");
+        } else {
+            set_flash('error', 'Log sinkronisasi tidak ditemukan atau gagal dihapus.');
+        }
+
         redirect('/admin/dataset');
     }
 }
