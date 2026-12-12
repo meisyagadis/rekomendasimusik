@@ -1,5 +1,11 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
+
+    # Blokir akses langsung ke folder & berkas internal aplikasi
+    RewriteRule ^(app|config|database|routes|resources|tests|docs|intructions)(/|$) - [F,L,NC]
+    RewriteRule ^(Dockerfile|railway\.json|README\.md|evaluasi_lirik\.ipynb)$ - [F,L,NC]
+    RewriteRule \.(sql|csv|json|md|log|py|jmx|ipynb|bak|env|ini|sh)$ - [F,L,NC]
+
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^(.*)$ index.php [L,QSA]

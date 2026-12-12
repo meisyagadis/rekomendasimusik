@@ -3,11 +3,11 @@ FROM php:8.2-apache
 # Install ekstensi PDO MySQL yang dibutuhkan aplikasi
 RUN docker-php-ext-install pdo_mysql
 
-# Aktifkan Apache mod_rewrite untuk routing .htaccess
-RUN a2enmod rewrite
+# Aktifkan Apache mod_rewrite & mod_headers
+RUN a2enmod rewrite headers
 
-# Izinkan .htaccess di /var/www/html, nonaktifkan directory listing & versi server Apache
-RUN printf "<Directory /var/www/html>\n\tAllowOverride All\n\tOptions -Indexes +FollowSymLinks\n\tRequire all granted\n</Directory>\nServerTokens Prod\nServerSignature Off\n" > /etc/apache2/conf-enabled/app.conf \
+# Izinkan .htaccess di /var/www/html, nonaktifkan directory listing & versi server Apache, serta pasang header keamanan global
+RUN printf "<Directory /var/www/html>\n\tAllowOverride All\n\tOptions -Indexes +FollowSymLinks\n\tRequire all granted\n</Directory>\nServerTokens Prod\nServerSignature Off\nHeader always set X-Frame-Options \"SAMEORIGIN\"\nHeader always set X-Content-Type-Options \"nosniff\"\nHeader always set Referrer-Policy \"strict-origin-when-cross-origin\"\n" > /etc/apache2/conf-enabled/app.conf \
     && printf "expose_php = Off\ndisplay_errors = Off\nlog_errors = On\n" > /usr/local/etc/php/conf.d/security.ini
 
 WORKDIR /var/www/html
