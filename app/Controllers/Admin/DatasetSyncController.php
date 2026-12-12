@@ -77,11 +77,81 @@ class DatasetSyncController extends Controller
     }
 
     /**
+     * Memetakan dan memvalidasi header kolom CSV terhadap template yang didukung
+     */
+    private function resolveCsvColumns(array $header): array
+    {
+        if (empty($header)) {
+            return ['error' => 'Header CSV kosong atau tidak terbaca.'];
+        }
+
+        // Bersihkan UTF-8 BOM pada kolom pertama jika ada
+        $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string)$header[0]);
+
+        $allowedCleanCols = [
+            'trackname', 'judullagu', 'title', 'track',
+            'artistname', 'artistsname', 'namaartis', 'artist', 'artists',
+            'trackid', 'spotifytrackid', 'id', 'idsong',
+            'artistgenres', 'genre', 'genres', 'genrestatus',
+            'full', 'lirik', 'lyrics', 'lyric',
+            'reff', 'emotion',
+            'albumcoverurl', 'coverurl', 'image',
+            'previewurl', 'audiourl',
+        ];
+
+        $colMap = [];
+        $unknownCols = [];
+        foreach ($header as $idx => $colName) {
+            $rawName = trim((string)$colName);
+            $cleanCol = strtolower(str_replace([' ', '_', '-', '(', ')', '%'], '', $rawName));
+            if ($cleanCol === '' || !in_array($cleanCol, $allowedCleanCols, true)) {
+                $unknownCols[] = $rawName !== '' ? $rawName : '(kolom kosong #' . ($idx + 1) . ')';
+                continue;
+            }
+            $colMap[$cleanCol] = $idx;
+        }
+
+        if (!empty($unknownCols)) {
+            return [
+                'error' => 'Kolom CSV tidak sesuai template (' . implode(', ', $unknownCols) . '). Kolom yang didukung: title/judul_lagu, artist/nama_artis, full/lirik, reff, emotion, genre, genre_status, track_id, album_cover_url, preview_url.'
+            ];
+        }
+
+        $idxTitle = $colMap['trackname'] ?? $colMap['judullagu'] ?? $colMap['title'] ?? $colMap['track'] ?? null;
+        $idxArtist = $colMap['artistname'] ?? $colMap['artistsname'] ?? $colMap['namaartis'] ?? $colMap['artist'] ?? $colMap['artists'] ?? null;
+
+        if ($idxTitle === null || $idxArtist === null) {
+            return [
+                'error' => 'Kolom wajib tidak ditemukan! CSV harus memiliki kolom judul (title / judul_lagu / track_name) dan artis (artist / nama_artis / artist_name).'
+            ];
+        }
+
+        return [
+            'error' => null,
+            'idxTitle' => $idxTitle,
+            'idxArtist' => $idxArtist,
+            'idxTrackId' => $colMap['trackid'] ?? $colMap['spotifytrackid'] ?? $colMap['id'] ?? $colMap['idsong'] ?? null,
+            'idxGenre' => $colMap['artistgenres'] ?? $colMap['genre'] ?? $colMap['genres'] ?? null,
+            'idxLyric' => $colMap['full'] ?? $colMap['lirik'] ?? $colMap['lyrics'] ?? $colMap['lyric'] ?? null,
+            'idxReff' => $colMap['reff'] ?? null,
+            'idxEmotion' => $colMap['emotion'] ?? null,
+            'idxCover' => $colMap['albumcoverurl'] ?? $colMap['coverurl'] ?? $colMap['image'] ?? null,
+            'idxPreview' => $colMap['previewurl'] ?? $colMap['audiourl'] ?? null,
+        ];
+    }
+
+    /**
      * Upload File CSV Baru dari Komputer
      */
     public function uploadCSV()
     {
-        if (!isset($_FILES['csv_file']) || $_FILES['csv_file']['error'] !== UPLOAD_ERR_OK) {
+        if (!isset($_FILES['csv_file']) || $_FILES['csv_file']['error'] === UPLOAD_ERR_NO_FILE) {
+            set_flash('error', 'Silakan pilih file CSV terlebih dahulu sebelum mengunggah.');
+            redirect('/admin/dataset');
+            return;
+        }
+
+        if ($_FILES['csv_file']['error'] !== UPLOAD_ERR_OK) {
             set_flash('error', 'Terjadi kesalahan saat mengunggah file CSV.');
             redirect('/admin/dataset');
             return;
@@ -92,7 +162,33 @@ class DatasetSyncController extends Controller
         $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
 
         if ($ext !== 'csv') {
-            set_flash('error', 'File harus berformat .csv');
+            set_flash('error', 'Format file ditolak! File harus berformat .csv.');
+            redirect('/admin/dataset');
+            return;
+        }
+
+        $sample = file_get_contents($fileTmp, false, null, 0, 1024);
+        if ($sample === false || trim($sample) === '' || strpos($sample, "\0") !== false) {
+            set_flash('error', 'File CSV tidak valid atau kosong.');
+            redirect('/admin/dataset');
+            return;
+        }
+
+        $handle = fopen($fileTmp, 'r');
+        $header = $handle ? fgetcsv($handle) : false;
+        if ($handle) {
+            fclose($handle);
+        }
+
+        if (!is_array($header)) {
+            set_flash('error', 'Header CSV tidak dapat dibaca.');
+            redirect('/admin/dataset');
+            return;
+        }
+
+        $colCheck = $this->resolveCsvColumns($header);
+        if (!empty($colCheck['error'])) {
+            set_flash('error', $colCheck['error']);
             redirect('/admin/dataset');
             return;
         }
@@ -139,25 +235,28 @@ class DatasetSyncController extends Controller
             $useSpotifyApi = $spotifyService->isConfigured();
 
             $handle = fopen($csvPath, 'r');
-            $header = fgetcsv($handle); // Baca baris header
+            $header = $handle ? fgetcsv($handle) : false; // Baca baris header
 
-            // Deteksi header kolom secara cerdas (Universal CSV Support)
-            $colMap = [];
-            foreach ($header as $idx => $colName) {
-                $cleanCol = strtolower(trim(str_replace([' ', '_', '-', '(', ')', '%'], '', $colName)));
-                $colMap[$cleanCol] = $idx;
+            if (!is_array($header)) {
+                if ($handle) fclose($handle);
+                throw new \Exception('Header file CSV tidak terbaca atau file kosong.');
             }
 
-            // Pemetaan indeks kolom fleksibel
-            $idxTitle = $colMap['trackname'] ?? $colMap['judullagu'] ?? $colMap['title'] ?? $colMap['track'] ?? 0;
-            $idxArtist = $colMap['artistname'] ?? $colMap['artistsname'] ?? $colMap['namaartis'] ?? $colMap['artist'] ?? $colMap['artists'] ?? 1;
-            $idxTrackId = $colMap['trackid'] ?? $colMap['spotifytrackid'] ?? $colMap['id'] ?? null;
-            $idxGenre = $colMap['artistgenres'] ?? $colMap['genre'] ?? $colMap['genres'] ?? null;
-            $idxLyric = $colMap['full'] ?? $colMap['lirik'] ?? $colMap['lyrics'] ?? $colMap['lyric'] ?? null;
-            $idxReff = $colMap['reff'] ?? null;
-            $idxEmotion = $colMap['emotion'] ?? null;
-            $idxCover = $colMap['albumcoverurl'] ?? $colMap['coverurl'] ?? $colMap['image'] ?? null;
-            $idxPreview = $colMap['previewurl'] ?? $colMap['audiourl'] ?? null;
+            $cols = $this->resolveCsvColumns($header);
+            if (!empty($cols['error'])) {
+                fclose($handle);
+                throw new \Exception($cols['error']);
+            }
+
+            $idxTitle = $cols['idxTitle'];
+            $idxArtist = $cols['idxArtist'];
+            $idxTrackId = $cols['idxTrackId'];
+            $idxGenre = $cols['idxGenre'];
+            $idxLyric = $cols['idxLyric'];
+            $idxReff = $cols['idxReff'];
+            $idxEmotion = $cols['idxEmotion'];
+            $idxCover = $cols['idxCover'];
+            $idxPreview = $cols['idxPreview'];
 
             $total = 0;
             $berhasil = 0;

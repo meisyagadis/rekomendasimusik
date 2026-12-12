@@ -351,8 +351,13 @@ require __DIR__ . '/../layouts/header.php';
             </div>
         </div>
 
-        <form action="<?= url('/admin/dataset/upload') ?>" method="POST" enctype="multipart/form-data" class="space-y-4" onsubmit="if(!document.getElementById('csvFileInput').value){ return false; }">
+        <form id="formUploadCSV" action="<?= url('/admin/dataset/upload') ?>" method="POST" enctype="multipart/form-data" class="space-y-4" novalidate onsubmit="return handleCsvUploadSubmit(event)">
             <?= csrf_field() ?>
+
+            <div id="csvUploadAlert" class="hidden p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-rose-300 text-xs flex items-start space-x-2">
+                <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5"></i>
+                <span id="csvUploadAlertMsg"></span>
+            </div>
 
             <div class="border-2 border-dashed border-slate-700 hover:border-blue-500/60 rounded-2xl p-6 text-center transition bg-slate-950/40">
                 <input 
@@ -360,12 +365,13 @@ require __DIR__ . '/../layouts/header.php';
                     id="csvFileInput"
                     name="csv_file" 
                     accept=".csv" 
-                    required 
-                    onchange="const btn = document.getElementById('btnSubmitUpload'); const nameDisplay = document.getElementById('selectedFileName'); if(this.files && this.files.length > 0){ btn.disabled = false; btn.classList.remove('opacity-40', 'cursor-not-allowed'); nameDisplay.textContent = 'File terpilih: ' + this.files[0].name; nameDisplay.classList.remove('hidden'); } else { btn.disabled = true; btn.classList.add('opacity-40', 'cursor-not-allowed'); nameDisplay.classList.add('hidden'); }"
+                    onchange="handleCsvFileChange(this)"
                     class="block w-full text-xs text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-500 cursor-pointer"
                 >
                 <p id="selectedFileName" class="hidden text-xs text-emerald-400 font-semibold mt-2.5"></p>
-                <p class="text-[11px] text-slate-500 mt-2">File harus berformat <code>.csv</code> (misal: dataset Spotify dari Kaggle)</p>
+                <p class="text-[11px] text-slate-500 mt-2">
+                    Wajib berformat <code>.csv</code> dengan kolom template: <code>title</code>, <code>artist</code>, <code>full</code>/<code>lirik</code>, <code>reff</code>, <code>emotion</code>, <code>genre</code>, <code>genre_status</code>.
+                </p>
             </div>
 
             <div class="pt-3 border-t border-slate-800 flex justify-end space-x-2">
@@ -373,8 +379,7 @@ require __DIR__ . '/../layouts/header.php';
                 <button 
                     type="submit" 
                     id="btnSubmitUpload" 
-                    disabled
-                    class="px-5 py-2 rounded-xl bg-blue-500 hover:bg-blue-400 text-slate-950 text-xs font-bold transition shadow-lg shadow-blue-500/20 opacity-40 cursor-not-allowed"
+                    class="px-5 py-2 rounded-xl bg-blue-500 hover:bg-blue-400 text-slate-950 text-xs font-bold transition shadow-lg shadow-blue-500/20"
                 >
                     Unggah File
                 </button>
@@ -446,6 +451,149 @@ require __DIR__ . '/../layouts/header.php';
 </div>
 
 <script>
+const ALLOWED_CSV_COLS = new Set([
+    'trackname', 'judullagu', 'title', 'track',
+    'artistname', 'artistsname', 'namaartis', 'artist', 'artists',
+    'trackid', 'spotifytrackid', 'id', 'idsong',
+    'artistgenres', 'genre', 'genres', 'genrestatus',
+    'full', 'lirik', 'lyrics', 'lyric',
+    'reff', 'emotion',
+    'albumcoverurl', 'coverurl', 'image',
+    'previewurl', 'audiourl'
+]);
+const TITLE_COLS = new Set(['trackname', 'judullagu', 'title', 'track']);
+const ARTIST_COLS = new Set(['artistname', 'artistsname', 'namaartis', 'artist', 'artists']);
+
+function showCsvUploadError(msg) {
+    const alertBox = document.getElementById('csvUploadAlert');
+    const alertMsg = document.getElementById('csvUploadAlertMsg');
+    if (alertMsg) alertMsg.textContent = msg;
+    if (alertBox) alertBox.classList.remove('hidden');
+    alert(msg);
+}
+
+function hideCsvUploadError() {
+    const alertBox = document.getElementById('csvUploadAlert');
+    if (alertBox) alertBox.classList.add('hidden');
+}
+
+function parseCsvHeaderLine(line) {
+    const cols = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+            if (inQuotes && line[i + 1] === '"') {
+                cur += '"';
+                i++;
+            } else {
+                inQuotes = !inQuotes;
+            }
+        } else if (ch === ',' && !inQuotes) {
+            cols.push(cur);
+            cur = '';
+        } else {
+            cur += ch;
+        }
+    }
+    cols.push(cur);
+    return cols;
+}
+
+function validateCsvHeaderText(text) {
+    const firstLine = text.replace(/^\uFEFF/, '').split(/\r?\n/)[0] || '';
+    if (!firstLine.trim()) {
+        return 'File CSV kosong atau tidak memiliki baris header.';
+    }
+
+    const headers = parseCsvHeaderLine(firstLine);
+    const unknown = [];
+    let hasTitle = false;
+    let hasArtist = false;
+
+    headers.forEach((raw, idx) => {
+        const name = raw.trim();
+        const clean = name.toLowerCase().replace(/[\s_\-()%]/g, '');
+        if (!clean || !ALLOWED_CSV_COLS.has(clean)) {
+            unknown.push(name || `(kolom kosong #${idx + 1})`);
+            return;
+        }
+        if (TITLE_COLS.has(clean)) hasTitle = true;
+        if (ARTIST_COLS.has(clean)) hasArtist = true;
+    });
+
+    if (unknown.length > 0) {
+        return 'Ada kolom CSV yang tidak sesuai template: ' + unknown.join(', ') + '. Kolom yang didukung: title/judul_lagu, artist/nama_artis, full/lirik, reff, emotion, genre, genre_status, track_id, album_cover_url, preview_url.';
+    }
+    if (!hasTitle || !hasArtist) {
+        return 'Kolom wajib tidak ditemukan! CSV harus memiliki kolom judul (title / judul_lagu / track_name) dan artis (artist / nama_artis / artist_name).';
+    }
+    return null;
+}
+
+function handleCsvFileChange(input) {
+    const nameDisplay = document.getElementById('selectedFileName');
+    hideCsvUploadError();
+
+    if (!input.files || input.files.length === 0) {
+        if (nameDisplay) nameDisplay.classList.add('hidden');
+        return;
+    }
+
+    const file = input.files[0];
+    if (!file.name.toLowerCase().endsWith('.csv')) {
+        input.value = '';
+        if (nameDisplay) nameDisplay.classList.add('hidden');
+        showCsvUploadError('Format file tidak valid! File yang dipilih bukan .csv.');
+        return;
+    }
+
+    if (nameDisplay) {
+        nameDisplay.textContent = 'File terpilih: ' + file.name;
+        nameDisplay.classList.remove('hidden');
+    }
+}
+
+function handleCsvUploadSubmit(e) {
+    e.preventDefault();
+    const form = e.target;
+    const input = document.getElementById('csvFileInput');
+    hideCsvUploadError();
+
+    if (!input || !input.files || input.files.length === 0) {
+        showCsvUploadError('Silakan pilih file CSV terlebih dahulu sebelum mengunggah!');
+        return false;
+    }
+
+    const file = input.files[0];
+    if (!file.name.toLowerCase().endsWith('.csv')) {
+        input.value = '';
+        showCsvUploadError('Format file tidak valid! File harus berformat .csv.');
+        return false;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+        const content = (evt.target && typeof evt.target.result === 'string') ? evt.target.result : '';
+        if (content.indexOf('\0') !== -1) {
+            showCsvUploadError('File tidak valid! Pastikan berkas adalah teks CSV yang benar.');
+            return;
+        }
+        const err = validateCsvHeaderText(content);
+        if (err) {
+            showCsvUploadError(err);
+            return;
+        }
+        form.submit();
+    };
+    reader.onerror = function() {
+        showCsvUploadError('Gagal membaca file CSV di browser.');
+    };
+    reader.readAsText(file.slice(0, 8192));
+    return false;
+}
+
 function handleSyncSubmit(e) {
     if (!confirm('Mulai sinkronisasi seluruh lagu dari file dataset CSV ke database?')) {
         return false;
