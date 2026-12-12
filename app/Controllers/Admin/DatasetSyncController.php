@@ -16,7 +16,7 @@ class DatasetSyncController extends Controller
         $totalSongs = Song::countAll();
         $spotifyService = new SpotifyService();
 
-        $page = max(1, (int)($_GET['page'] ?? 1));
+        $page = max(1, (int) ($_GET['page'] ?? 1));
         $search = trim($_GET['search'] ?? '');
         $songsPaginated = Song::paginate($page, 10, $search);
 
@@ -86,23 +86,43 @@ class DatasetSyncController extends Controller
         }
 
         // Bersihkan UTF-8 BOM pada kolom pertama jika ada
-        $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string)$header[0]);
+        $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $header[0]);
 
         $allowedCleanCols = [
-            'trackname', 'judullagu', 'title', 'track',
-            'artistname', 'artistsname', 'namaartis', 'artist', 'artists',
-            'trackid', 'spotifytrackid', 'id', 'idsong',
-            'artistgenres', 'genre', 'genres', 'genrestatus',
-            'full', 'lirik', 'lyrics', 'lyric',
-            'reff', 'emotion',
-            'albumcoverurl', 'coverurl', 'image',
-            'previewurl', 'audiourl',
+            'trackname',
+            'judullagu',
+            'title',
+            'track',
+            'artistname',
+            'artistsname',
+            'namaartis',
+            'artist',
+            'artists',
+            'trackid',
+            'spotifytrackid',
+            'id',
+            'idsong',
+            'artistgenres',
+            'genre',
+            'genres',
+            'genrestatus',
+            'full',
+            'lirik',
+            'lyrics',
+            'lyric',
+            'reff',
+            'emotion',
+            'albumcoverurl',
+            'coverurl',
+            'image',
+            'previewurl',
+            'audiourl',
         ];
 
         $colMap = [];
         $unknownCols = [];
         foreach ($header as $idx => $colName) {
-            $rawName = trim((string)$colName);
+            $rawName = trim((string) $colName);
             $cleanCol = strtolower(str_replace([' ', '_', '-', '(', ')', '%'], '', $rawName));
             if ($cleanCol === '' || !in_array($cleanCol, $allowedCleanCols, true)) {
                 $unknownCols[] = $rawName !== '' ? $rawName : '(kolom kosong #' . ($idx + 1) . ')';
@@ -208,6 +228,41 @@ class DatasetSyncController extends Controller
     }
 
     /**
+     * Mengunduh template CSV sesuai struktur kolom tabel songs di database
+     */
+    public function downloadTemplate()
+    {
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="template_dataset_songs.csv"');
+
+        $out = fopen('php://output', 'w');
+        fputcsv($out, [
+            'spotify_track_id',
+            'judul_lagu',
+            'nama_artis',
+            'genre',
+            'emotion',
+            'lirik',
+            'reff',
+            'album_cover_url',
+            'preview_url'
+        ]);
+        fputcsv($out, [
+            'sp_contoh_0001',
+            'Judul Lagu Contoh',
+            'Nama Artis Contoh',
+            'Pop',
+            'bahagia',
+            'tulis lirik lengkap lagu di sini minimal lima belas karakter agar tersimpan dengan baik.',
+            'tulis potongan reff lagu di sini',
+            '',
+            ''
+        ]);
+        fclose($out);
+        exit;
+    }
+
+    /**
      * Menjalankan proses sync (Membaca file Kaggle CSV langsung + Spotify API)
      * Idempotent berdasarkan spotify_track_id
      */
@@ -238,7 +293,8 @@ class DatasetSyncController extends Controller
             $header = $handle ? fgetcsv($handle) : false; // Baca baris header
 
             if (!is_array($header)) {
-                if ($handle) fclose($handle);
+                if ($handle)
+                    fclose($handle);
                 throw new \Exception('Header file CSV tidak terbaca atau file kosong.');
             }
 
@@ -263,7 +319,8 @@ class DatasetSyncController extends Controller
             $gagal = 0;
 
             while (($row = fgetcsv($handle)) !== false) {
-                if (empty($row) || !isset($row[$idxTitle])) continue;
+                if (empty($row) || !isset($row[$idxTitle]))
+                    continue;
 
                 $judulLagu = trim($row[$idxTitle] ?? '');
                 $namaArtis = !empty($row[$idxArtist]) ? trim($row[$idxArtist]) : 'Various Artists';
@@ -363,7 +420,7 @@ class DatasetSyncController extends Controller
             return;
         }
 
-        $idSong = (int)($params['id_song'] ?? 0);
+        $idSong = (int) ($params['id_song'] ?? 0);
         $song = $idSong > 0 ? Song::findById($idSong) : null;
 
         if (!$song) {
@@ -392,7 +449,7 @@ class DatasetSyncController extends Controller
             return;
         }
 
-        $idSync = (int)($params['id_sync'] ?? 0);
+        $idSync = (int) ($params['id_sync'] ?? 0);
         if ($idSync > 0 && SyncLog::delete($idSync)) {
             set_flash('success', "Log sinkronisasi #{$idSync} berhasil dihapus.");
         } else {

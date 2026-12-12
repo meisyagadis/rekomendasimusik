@@ -12,8 +12,17 @@ require __DIR__ . '/../layouts/header.php';
             </p>
         </div>
 
-        <!-- Tombol Aksi: Upload CSV & Sync -->
-        <div class="flex items-center gap-3">
+        <!-- Tombol Aksi: Download Template, Upload CSV & Sync -->
+        <div class="flex flex-wrap items-center gap-3">
+            <!-- Tombol Download Template CSV -->
+            <a 
+                href="<?= url('/admin/dataset/template') ?>" 
+                class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-emerald-400 font-semibold text-xs border border-emerald-500/30 transition flex items-center space-x-2 shadow-md"
+            >
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span>Unduh Template CSV</span>
+            </a>
+
             <!-- Tombol Upload File CSV Baru -->
             <button 
                 onclick="document.getElementById('modalUploadCSV').classList.remove('hidden')" 
@@ -370,8 +379,32 @@ require __DIR__ . '/../layouts/header.php';
                 >
                 <p id="selectedFileName" class="hidden text-xs text-emerald-400 font-semibold mt-2.5"></p>
                 <p class="text-[11px] text-slate-500 mt-2">
-                    Wajib berformat <code>.csv</code> dengan kolom template: <code>title</code>, <code>artist</code>, <code>full</code>/<code>lirik</code>, <code>reff</code>, <code>emotion</code>, <code>genre</code>, <code>genre_status</code>.
+                    Format wajib <code>.csv</code>.
                 </p>
+            </div>
+
+            <!-- Info Kolom Template Sesuai Database (tabel songs) -->
+            <div class="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2 text-left">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold text-slate-200 uppercase tracking-wider">Template Kolom Database (`songs`)</span>
+                    <a href="<?= url('/admin/dataset/template') ?>" class="inline-flex items-center space-x-1 text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 underline">
+                        <i data-lucide="download" class="w-3 h-3"></i>
+                        <span>Unduh Template</span>
+                    </a>
+                </div>
+                <div class="text-[11px] text-slate-400 leading-relaxed space-y-1">
+                    <div>
+                        <span class="text-rose-300 font-semibold">Wajib:</span>
+                        <code>judul_lagu</code>, <code>nama_artis</code>
+                    </div>
+                    <div>
+                        <span class="text-slate-300 font-semibold">Opsional:</span>
+                        <code>spotify_track_id</code>, <code>genre</code>, <code>emotion</code>, <code>lirik</code>, <code>reff</code>, <code>album_cover_url</code>, <code>preview_url</code>
+                    </div>
+                    <div class="text-[10px] text-slate-500">
+                        *Juga mendukung nama kolom alias: <code>title</code>, <code>artist</code>, <code>full</code>, <code>genre_status</code>.
+                    </div>
+                </div>
             </div>
 
             <div class="pt-3 border-t border-slate-800 flex justify-end space-x-2">

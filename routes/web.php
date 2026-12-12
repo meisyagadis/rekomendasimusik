@@ -66,6 +66,7 @@ $router->post('/admin/songs/create', [DatasetSyncController::class, 'createSong'
 $router->delete('/admin/songs/{id_song}', [DatasetSyncController::class, 'deleteSong'], [AuthMiddleware::class, EnsureRoleAdmin::class]);
 $router->delete('/admin/dataset/logs/{id_sync}', [DatasetSyncController::class, 'deleteLog'], [AuthMiddleware::class, EnsureRoleAdmin::class]);
 $router->post('/admin/dataset/upload', [DatasetSyncController::class, 'uploadCSV'], [AuthMiddleware::class, EnsureRoleAdmin::class]);
+$router->get('/admin/dataset/template', [DatasetSyncController::class, 'downloadTemplate'], [AuthMiddleware::class, EnsureRoleAdmin::class]);
 $router->post('/admin/dataset/spotify-key', [DatasetSyncController::class, 'saveSpotifyKey'], [AuthMiddleware::class, EnsureRoleAdmin::class]);
 
 // Admin Statistik & Analitik
